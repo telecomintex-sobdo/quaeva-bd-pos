@@ -1,0 +1,49 @@
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+val newBuildDir: Directory =
+    rootProject.layout.buildDirectory
+        .dir("../../build")
+        .get()
+rootProject.layout.buildDirectory.value(newBuildDir)
+
+subprojects {
+    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
+    project.layout.buildDirectory.value(newSubprojectBuildDir)
+
+    // Use withPlugin to avoid "already evaluated" errors
+    // This fixes the "Namespace not specified" error for older plugins like blue_thermal_printer
+    pluginManager.withPlugin("com.android.library") {
+        val android = project.extensions.findByName("android") as? com.android.build.gradle.BaseExtension
+        android?.run {
+            if (namespace == null) {
+                namespace = if (project.name == "blue_thermal_printer") {
+                    "id.kakzaki.blue_thermal_printer"
+                } else {
+                    "com.quaeva.${project.name.replace("-", "_")}"
+                }
+            }
+        }
+    }
+    
+    pluginManager.withPlugin("com.android.application") {
+        val android = project.extensions.findByName("android") as? com.android.build.gradle.BaseExtension
+        android?.run {
+            if (namespace == null) {
+                namespace = "com.quaeva.${project.name.replace("-", "_")}"
+            }
+        }
+    }
+}
+
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register<Delete>("clean") {
+    delete(rootProject.layout.buildDirectory)
+}
